@@ -804,3 +804,51 @@ class Space(object):
                     posVec.add((pos[0], pos[1], pos[2], pos[0] + sizex, pos[1] + sizey, pos[2] + sizez))
         posVec = np.array(list(posVec))
         return posVec
+
+    # Front Compact First (FCF).
+    # The opening of the bin is on the x=X plane (the rear side), so the front side is x=0.
+    # Candidate placements are generated over the full coordinate grid (as in FullCoord) and
+    # then ordered by the compact-stacking priority:
+    #   1. smaller x first (pack from the front, far away from the opening),
+    #   2. then smaller y (pack from the left),
+    #   3. then smaller z (fill the bottom layer before stacking upwards).
+    def FrontCompactFirst(self, next_box, setting):
+        if setting == 2: orientation = 6
+        else: orientation = 2
+
+        posVec = set()
+        for rot in range(orientation):  # 0 x y z, 1 y x z, 2 x z y,  3 y z x, 4 z x y, 5 z y x
+            if rot == 0:
+                sizex, sizey, sizez = next_box[0], next_box[1], next_box[2]
+            elif rot == 1:
+                sizex, sizey, sizez = next_box[1], next_box[0], next_box[2]
+                if sizex == sizey:
+                    continue
+            elif rot == 2:
+                sizex, sizey, sizez = next_box[0], next_box[2], next_box[1]
+                if sizex == sizey and sizey == sizez:
+                    continue
+            elif rot == 3:
+                sizex, sizey, sizez = next_box[1], next_box[2], next_box[0]
+                if sizex == sizey and sizey == sizez:
+                    continue
+            elif rot == 4:
+                sizex, sizey, sizez = next_box[2], next_box[0], next_box[1]
+                if sizex == sizey:
+                    continue
+            elif rot == 5:
+                sizex, sizey, sizez = next_box[2], next_box[1], next_box[0]
+                if sizex == sizey:
+                    continue
+
+            for lx in range(self.plain_size[0]):
+                for ly in range(self.plain_size[1]):
+                    lz = self.plain[lx, ly]
+                    if lx + sizex <= self.plain_size[0] and ly + sizey <= self.plain_size[1] \
+                            and lz + sizez <= self.plain_size[2]:
+                        posVec.add((lx, ly, lz, lx + sizex, ly + sizey, lz + sizez))
+
+        # Apply the FCF compact-stacking priority on the low corner (x, y, z).
+        posVec = sorted(posVec, key=lambda position: (position[0], position[1], position[2]))
+        posVec = np.array(posVec)
+        return posVec

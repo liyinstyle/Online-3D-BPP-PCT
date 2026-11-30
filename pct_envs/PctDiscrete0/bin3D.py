@@ -108,10 +108,13 @@ class PackingDiscrete(gym.Env):
             allPostion = self.space.CornerPoint(self.next_box, self.setting)
         elif self.LNES == 'FC':
             allPostion = self.space.FullCoord(self.next_box, self.setting)
+        elif self.LNES == 'FCF':
+            allPostion = self.space.FrontCompactFirst(self.next_box, self.setting)
         else:
             assert False, 'Wrong LNES'
 
-        if self.shuffle:
+        # FCF relies on its (x, y, z) compact-stacking order, so shuffling must be skipped.
+        if self.shuffle and self.LNES != 'FCF':
             np.random.shuffle(allPostion)
 
         leaf_node_idx = 0
