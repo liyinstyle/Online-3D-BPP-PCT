@@ -117,21 +117,41 @@ class PackingDiscrete(gym.Env):
         if self.shuffle and self.LNES != 'FCF':
             np.random.shuffle(allPostion)
 
-        leaf_node_idx = 0
         leaf_node_vec = np.zeros((self.leaf_node_holder, 9))
         tmp_list = []
 
-        for position in allPostion:
-            xs, ys, zs, xe, ye, ze = position
-            x = xe - xs
-            y = ye - ys
-            z = ze - zs
+        if self.LNES == 'FCF':
+            # FCF keeps the exhaustive grid candidates in (x, y, z) order. Its feasible set can
+            # be large, so instead of keeping only the first holder entries (which would bias the
+            # RL window toward the smallest-x region), collect all feasible placements and sample
+            # holder entries evenly across the ordered list. Index 0 (the FCF-greedy choice) is
+            # always retained.
+            for position in allPostion:
+                xs, ys, zs, xe, ye, ze = position
+                x = xe - xs
+                y = ye - ys
+                z = ze - zs
 
-            if self.space.drop_box_virtual([x, y, z], (xs, ys), False, self.next_den, self.setting):
-                tmp_list.append([xs, ys, zs, xe, ye, self.bin_size[2], 0, 0, 1])
-                leaf_node_idx += 1
+                if self.space.drop_box_virtual([x, y, z], (xs, ys), False, self.next_den, self.setting):
+                    tmp_list.append([xs, ys, zs, xe, ye, self.bin_size[2], 0, 0, 1])
 
-            if leaf_node_idx >= self.leaf_node_holder: break
+            if len(tmp_list) > self.leaf_node_holder:
+                pick = np.unique(np.linspace(0, len(tmp_list) - 1,
+                                             self.leaf_node_holder).round().astype(int))
+                tmp_list = [tmp_list[i] for i in pick]
+        else:
+            leaf_node_idx = 0
+            for position in allPostion:
+                xs, ys, zs, xe, ye, ze = position
+                x = xe - xs
+                y = ye - ys
+                z = ze - zs
+
+                if self.space.drop_box_virtual([x, y, z], (xs, ys), False, self.next_den, self.setting):
+                    tmp_list.append([xs, ys, zs, xe, ye, self.bin_size[2], 0, 0, 1])
+                    leaf_node_idx += 1
+
+                if leaf_node_idx >= self.leaf_node_holder: break
 
         if len(tmp_list) != 0:
             leaf_node_vec[0:len(tmp_list)] = np.array(tmp_list)
